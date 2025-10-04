@@ -11,14 +11,12 @@ class BuildExt(build_ext):
         opts = []
         if c == "unix":
             opts = [
-                # "-O3",
-                # "-march=native",
-                # "-flto",
-                # "-fno-math-errno",
-                # "-fPIC",
-                # "-DNDEBUG",
-                # "-fno-omit-frame-pointer",  # FIXME: remove debugging
-                # "-g",  # FIXME: remove debugging
+                "-O3",
+                "-march=native",
+                "-flto",
+                "-fno-math-errno",
+                "-fPIC",
+                "-DNDEBUG",
             ]
             for ext in self.extensions:
                 ext.extra_compile_args = opts
@@ -28,15 +26,15 @@ class BuildExt(build_ext):
 print([pybind11.get_include()])
 ext_modules = [
     Extension(
-        "compute_regions",
-        ["compute_regions.cpp"],
+        "compute_regions_cpp",
+        ["compute_regions_cpp.cpp"],
         include_dirs=[pybind11.get_include()],
         language="c++",
     )
 ]
 
 setup(
-    name="compute_regions",
+    name="compute_regions_cpp",
     version="0.1",
     ext_modules=ext_modules,
     cmdclass={"build_ext": BuildExt},

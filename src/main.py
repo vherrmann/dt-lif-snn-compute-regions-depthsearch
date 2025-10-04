@@ -1,10 +1,4 @@
 import numpy as np
-from PIL import Image
-import sys
-import csv
-import itertools
-import json
-from regions import first_layer
 import math
 from itertools import chain, combinations
 import matplotlib.pyplot as plt
@@ -12,6 +6,7 @@ from matplotlib.patches import Rectangle
 import matplotlib.colors as mcolors
 from dataclasses import dataclass
 import argparse
+import compute_regions_cpp
 
 
 @dataclass
@@ -59,7 +54,7 @@ def g(snn, t, st):
             for k in range(1, t + 1)
         )
         + beta**t * u0
-        - theta * (1 - sum(beta ** (t - k) * st[k] for k in range(1, t)))
+        - theta * (1 + sum(beta ** (t - k) * st[k] for k in range(1, t)))
     ) / sum(
         beta ** (t - k) * sum(alpha ** (k - l) for l in range(1, k + 1))
         for k in range(1, t + 1)
@@ -67,10 +62,10 @@ def g(snn, t, st):
 
 
 def compute_regions_starting_with(snn, st, lowerBound, upperBound):
-    t = len(st) - 1
-    if t >= snn.T:
+    t = len(st)
+    if t > snn.T:
         return [(st, lowerBound, upperBound)]
-    x = g(snn, t + 1, st)
+    x = g(snn, t, st)
     swappingNeurons = ((lowerBound < x) & (x < upperBound)).nonzero()[0]
     alwaysActiveNeurons = x <= lowerBound
     regions_n = []
@@ -78,6 +73,7 @@ def compute_regions_starting_with(snn, st, lowerBound, upperBound):
         inactive = np.setdiff1d(swappingNeurons, nowActive)
         activeNeurons = alwaysActiveNeurons.copy()
         activeNeurons[list(nowActive)] = True
+
         newSt = st + (activeNeurons,)
         newLowerBound = lowerBound.copy()
         newLowerBound[list(nowActive)] = x[list(nowActive)]
@@ -200,6 +196,7 @@ def parseCMDLine():
     default_alpha = 0.0
     default_beta = 1.0
     default_show = False
+    default_use_cpp = False
 
     # Argument parser
     parser = argparse.ArgumentParser(
@@ -245,6 +242,12 @@ def parseCMDLine():
         default=default_show,
         help="Show visualization of regions",
     )
+    parser.add_argument(
+        "--use-cpp",
+        action="store_true",
+        default=default_show,
+        help="Use quick C++ implementation",
+    )
 
     args = parser.parse_args()
 
@@ -263,6 +266,9 @@ def parseCMDLine():
     assert (
         (neurons_n == 2) if args.show else True
     ), "Visualization only supported for 2 neurons"
+    assert (
+        args.show and args.use_cpp
+    ) == False, "C++ implementation does not support visualization"
 
     snn = SNN(
         i0=args.i0,
@@ -275,16 +281,31 @@ def parseCMDLine():
         T=args.T,
         neurons_n=neurons_n,
     )
-    return snn, args.show
+    return snn, args.show, args.use_cpp
 
 
 if __name__ == "__main__":
-    snn, show = parseCMDLine()
-    res = compute_regions(snn)
+    snn, show, use_cpp = parseCMDLine()
+    if use_cpp:
+        snnConfig = compute_regions_cpp.SNNConfig(
+            snn.i0,
+            snn.u0,
+            snn.V,
+            snn.b,
+            snn.theta,
+            snn.alpha,
+            snn.beta,
+            snn.T,
+            snn.neurons_n,
+        )
+        n = compute_regions_cpp.compute_regions(snnConfig)
+        print(f"Regions: {n}")
+    else:
+        res = compute_regions(snn)
 
-    check_res(res)
+        check_res(res)
 
-    print(f"Regions: {len(res)}")
+        print(f"Regions: {len(res)}")
 
-    if show:
-        visualize(snn, res)
+        if show:
+            visualize(snn, res)
