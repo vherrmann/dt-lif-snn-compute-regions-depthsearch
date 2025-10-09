@@ -115,6 +115,7 @@ size_t __compute_regions(const SNNConfig &conf) {
         }
       }
 
+      // TODO: compute after branch instead
       const E::VectorXd newSpikeSum = conf.beta * spikeSum + newSpike;
       const E::VectorXd newInputVOffset = conf.alpha * inputVOffset + conf.V * newSpike;
       const E::VectorXd newInputOffset =
@@ -129,7 +130,7 @@ size_t __compute_regions(const SNNConfig &conf) {
   };
 
   const E::VectorXd initSpikeSum = E::VectorXd::Zero(conf.neurons_n);
-  const E::VectorXd initInputOffset = conf.alpha * conf.i0;
+  const E::VectorXd initInputOffset = conf.alpha * conf.i0 + conf.b;
   const E::VectorXd initInputVOffset = E::VectorXd::Zero(conf.neurons_n);
   vector<E::VectorXd> initSt = {E::VectorXd::Zero(conf.neurons_n)};
   return run(conf, initSt, initInputOffset, initInputVOffset, initSpikeSum,
